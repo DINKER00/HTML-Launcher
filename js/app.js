@@ -7,6 +7,12 @@ const runner = document.getElementById('runner');
 const grid = document.getElementById('appGrid');
 const status = document.getElementById('status');
 const zipInput = document.getElementById('zipInput');
+const emptyState = document.getElementById('emptyState');
+const libraryBar = document.getElementById('libraryBar');
+const appCount = document.getElementById('appCount');
+const itchWindow = document.getElementById('itchWindow');
+const closeItch = document.getElementById('closeItch');
+const itchImport = document.getElementById('itchImport');
 
 function message(text) { status.textContent = text; }
 
@@ -21,6 +27,37 @@ function showRunner() {
   home.hidden = true;
   runner.hidden = false;
   history.pushState({ view: 'runner' }, '', location.pathname + location.search + '#running');
+}
+
+function openItch() {
+  itchWindow.hidden = false;
+  history.pushState({ view: 'itch' }, '', location.pathname + location.search + '#itch');
+}
+
+function closeItchWindow() {
+  itchWindow.hidden = true;
+  history.replaceState({ view: 'home' }, '', location.pathname + location.search);
+}
+
+function createItchTile() {
+  const tile = document.createElement('article');
+  tile.className = 'app-card store-card';
+  const button = document.createElement('button');
+  button.className = 'store-launch';
+  button.type = 'button';
+  button.setAttribute('aria-label', 'Open itch.io store');
+  button.title = 'itch.io';
+  const img = document.createElement('img');
+  img.className = 'app-icon store-icon';
+  img.src = './assets/icons/itch-mark.svg';
+  img.alt = 'itch.io';
+  const name = document.createElement('span');
+  name.className = 'app-name store-name';
+  name.textContent = 'itch.io';
+  button.append(img, name);
+  button.addEventListener('click', openItch);
+  tile.append(button);
+  return tile;
 }
 
 function createAddTile() {
@@ -40,6 +77,12 @@ function createAddTile() {
 async function render() {
   const apps = await allApps();
   grid.replaceChildren();
+  emptyState.hidden = apps.length !== 0;
+  libraryBar.hidden = apps.length === 0;
+  appCount.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
+
+  // The built-in itch.io store is a permanent launcher tile and cannot be removed.
+  grid.append(createItchTile());
 
   for (const app of apps) {
     const card = document.createElement('article');
@@ -96,6 +139,9 @@ async function render() {
   grid.append(createAddTile());
 }
 
+closeItch.addEventListener('click', closeItchWindow);
+itchImport.addEventListener('click', () => zipInput.click());
+
 zipInput.addEventListener('change', async () => {
   const file = zipInput.files?.[0];
   if (!file) return;
@@ -103,6 +149,7 @@ zipInput.addEventListener('change', async () => {
     message('Importing application…');
     const app = await importZip(file, (done, total) => message(`Extracting files ${done}/${total}…`));
     await render();
+    closeItchWindow();
     message(`${app.name} installed successfully.`);
   } catch (error) {
     message(error.message || 'Import failed.');
@@ -111,10 +158,20 @@ zipInput.addEventListener('change', async () => {
   }
 });
 
-window.addEventListener('popstate', () => showHome());
+window.addEventListener('popstate', () => {
+  if (!itchWindow.hidden) itchWindow.hidden = true;
+  showHome();
+});
 
 (async () => {
   try {
+    // Show the browser's native alert once per site storage profile. Clearing site data resets it.
+    const introKey = 'html-launcher-intro-acknowledged-v1';
+    if (!localStorage.getItem(introKey)) {
+      window.alert('HTML Launcher keeps your imported projects on this device, so you can open and use them directly from your app library.');
+      localStorage.setItem(introKey, 'yes');
+    }
+
     // A fresh PWA launch always starts at home; the running iframe is never restored.
     history.replaceState({ view: 'home' }, '', location.pathname + location.search);
     await render();

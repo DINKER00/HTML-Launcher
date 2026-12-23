@@ -17,16 +17,44 @@
 <body>
   <main id="home" class="home-screen">
     <header class="topbar">
-      <div>
-        <p class="eyebrow">YOUR APPLICATIONS</p>
-        <h1>HTML Launcher</h1>
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div>
+          <p class="eyebrow">YOUR PERSONAL APP SPACE</p>
+          <h1>HTML Launcher</h1>
+          <p class="header-subtitle">A home for the web apps you install.</p>
+        </div>
       </div>
       <input id="zipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
     </header>
+    <section id="emptyState" class="empty-state" aria-live="polite">
+      <div class="empty-art" aria-hidden="true"><div class="art-window"><i></i><i></i><i></i><b></b></div><div class="art-orbit"></div></div>
+      <p class="empty-kicker">YOUR LIBRARY STARTS HERE</p>
+      <h2>Make this space yours.</h2>
+      <p class="empty-copy">Import an HTML app or game to add it to your home screen. Your library stays on this device.</p>
+    </section>
+    <div id="libraryBar" class="library-bar" hidden><h2>Installed apps</h2><span id="appCount" class="app-count"></span></div>
     <section id="appGrid" class="app-grid" aria-label="Installed applications"></section>
     <p id="status" class="status" role="status" aria-live="polite"></p>
-    <footer class="footer">HTML Launcher · Runs your HTML projects locally</footer>
   </main>
+
+  <section id="itchWindow" class="itch-window" hidden aria-label="itch.io store">
+    <header class="itch-toolbar">
+      <div class="itch-brand">
+        <img src="./assets/icons/itch-mark.svg" alt="" class="itch-mark">
+        <span>itch.io</span>
+      </div>
+      <div class="itch-toolbar-actions">
+        <button id="itchImport" class="itch-import" type="button">Import downloaded ZIP</button>
+        <a class="itch-external" href="https://itch.io" target="_blank" rel="noopener noreferrer">Open in browser</a>
+        <button id="closeItch" class="itch-close" type="button" aria-label="Close itch.io">×</button>
+      </div>
+    </header>
+    <div class="itch-frame-wrap">
+      <iframe id="itchFrame" title="itch.io" src="https://itch.io" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+    <p class="itch-hint">If itch.io does not load here, use “Open in browser.” Download a game ZIP, return here, then choose “Import downloaded ZIP.”</p>
+  </section>
 
   <section id="runner" class="runner" hidden aria-label="Running application">
     <iframe id="appFrame" title="Imported application" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-downloads allow-presentation" allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write" allowfullscreen></iframe>
