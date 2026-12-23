@@ -1,18 +1,18 @@
 # HTML Launcher
 
-A mobile-first Progressive Web App for importing ZIP archives containing HTML applications and launching them in a full-viewport embedded frame.
+A mobile-first Progressive Web App for importing ZIP archives containing HTML applications and running them inside a full-viewport embedded browser frame.
 
 ## Deploy to GitHub Pages
 
 1. Extract `HTML-Launcher.zip`.
 2. Create a GitHub repository.
 3. Upload the **contents** of the `html-launcher` folder to the repository root (so `index.html` is at the repository root).
-4. In the repository, open **Settings → Pages**.
+4. Open **Settings → Pages** in the repository.
 5. Under **Build and deployment**, choose **Deploy from a branch**.
 6. Select your branch (usually `main`) and the `/ (root)` folder, then save.
-7. Wait for GitHub Pages to publish. Open the HTTPS URL shown in the Pages settings.
+7. Wait for GitHub Pages to publish, then open the HTTPS URL shown in Pages settings.
 
-The app uses relative paths and derives its virtual application routes from the active service-worker scope. It is designed to work from a repository URL such as `https://username.github.io/repository-name/`.
+The launcher uses relative URLs and works from a GitHub Pages project path such as `https://username.github.io/repository-name/`.
 
 ## Install on iPhone
 
@@ -29,25 +29,55 @@ The app uses relative paths and derives its virtual application routes from the 
 3. Choose **Install app** or **Add to Home screen**.
 4. Confirm installation and launch it.
 
-## Importing applications
+## Import applications
 
-Tap the single **+** tile in the application grid and select a ZIP archive containing an HTML project. The archive should contain an `index.html` (or one unambiguous HTML entry point), plus its related assets. The launcher extracts and stores project files in IndexedDB. The plus tile stays at the end of the grid: it is the first tile when the library is empty and moves after installed applications as the library grows.
+Tap the single **+** tile and select a ZIP archive containing an HTML project. The archive must contain an `index.html` (or one unambiguous HTML entry point) and its related assets. The launcher extracts the archive and stores its files in IndexedDB. The plus tile stays at the end of the grid.
 
-## Local application runner
+## How applications are opened
 
-Imported files are served by the service worker from IndexedDB. The runner builds its virtual URL from the service worker's actual scope, so the route remains inside the GitHub Pages repository path. The service worker reads project files from IndexedDB on every request instead of relying on temporary in-memory worker state; this avoids losing the virtual file map when the browser stops and restarts the worker.
+The launcher does not create fake website routes for imported apps and does not ask GitHub Pages to serve files that only exist in local storage. Instead, it reads the imported files from IndexedDB, creates temporary browser Blob URLs for the files, and renders the app's HTML in a full-viewport iframe using the browser's normal HTML/CSS/JavaScript engine. The iframe occupies the launcher screen; no browser Fullscreen API call is made and no fullscreen permission prompt is needed.
 
-If the app was just installed and the service worker has not taken control yet, reload the PWA once before launching an imported application.
+This avoids the previous `/__html_apps/` service-worker route that could return GitHub Pages 404 pages. The service worker now caches only the launcher shell for offline startup. Imported app files and saves remain in IndexedDB.
 
-## Important browser limitations
+The runner rewrites common local HTML resource references, CSS `url()`/`@import` references, and ordinary JavaScript module specifiers to the corresponding local Blob URLs. Relative `fetch()` and `XMLHttpRequest` requests from the app document are also mapped to imported files. Apps using unusual loaders, service workers of their own, complex dynamic module resolution, or browser APIs restricted in sandboxed iframes may need adaptation; this is not a complete emulation of a separately hosted website.
 
-- This is a browser-based PWA, not a native app. iOS and Android impose different restrictions on fullscreen, file access, storage quotas, and embedded content.
-- The runner uses a sandboxed iframe. Some HTML projects may require permissions or capabilities that a browser does not expose to embedded content.
-- The launcher does not restore the last running application after a fresh launch; it always opens to the home screen.
-- The launcher interface is configured to prevent zooming. Zoom behavior inside an imported application is left to that application's own document settings, subject to browser behavior.
+## Persistent data
+
+- Installed application records and extracted project files are stored in IndexedDB.
+- Each imported app has a separate persistent data namespace through `window.launcherStorage`.
+- App data remains available after the PWA is closed or the device is restarted, unless browser/site data is cleared or the browser evicts storage.
+- The launcher requests persistent storage when the browser supports it, but the browser makes the final decision.
+- Removing an app deletes its installed files and its saved data.
+
+Example inside an imported app:
+
+```js
+// Save data
+await window.launcherStorage.set('save-slot-1', { level: 4, score: 1200 });
+
+// Load data
+const save = await window.launcherStorage.get('save-slot-1');
+
+// Other operations
+await window.launcherStorage.remove('save-slot-1');
+const keys = await window.launcherStorage.keys();
+await window.launcherStorage.clear();
+```
+
+The API is asynchronous because it writes to IndexedDB. For compatibility with existing HTML apps, the launcher also provides a synchronous, per-app `localStorage` compatibility layer backed by the same persistent database. Common `localStorage.getItem()`, `setItem()`, `removeItem()`, `clear()`, `key()`, and `length` usage continues to work without changing the app. Apps that use the native IndexedDB API directly should use `window.launcherStorage` instead. Storage is local to the current browser/PWA installation and is not synced between devices.
+
+## Zoom and app lifecycle
+
+The launcher page prevents page zoom. The imported app is rendered in its own iframe document, and its viewport settings are preserved rather than replaced with the launcher's settings. Whether pinch-zoom is available inside an iframe is ultimately controlled by the browser and the imported app's own viewport configuration; mobile browsers do not all implement iframe zoom identically.
+
+While the PWA remains alive in the background, the running iframe stays open and should resume when the user returns. A fresh page/PWA startup opens the launcher home screen. Browsers and mobile operating systems can terminate a background PWA at any time under memory pressure; web apps cannot reliably distinguish an intentional force-quit from an operating-system process kill.
+
+## Browser limitations
+
+- This is a browser-based PWA, not a native application. Safari, Chrome, and other browsers impose different restrictions on storage, file access, iframe permissions, and lifecycle behavior.
 - Imported apps that depend on remote servers, external APIs, remote assets, or unsupported browser APIs may not work offline.
 - ZIP64 archives and encrypted ZIP files are not supported. The ZIP reader supports standard stored and DEFLATE entries.
-- Browser storage can be cleared by the user or evicted under storage pressure. The app requests persistent storage when available but cannot guarantee permanent retention.
+- Browser storage can be cleared by the user or evicted under storage pressure. A persistent-storage request reduces eviction risk where granted but cannot guarantee permanent retention.
 
 ## Local development
 

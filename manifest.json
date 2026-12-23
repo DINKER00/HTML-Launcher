@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "HTML Launcher",
-  "short_name": "Launcher",
+  "short_name": "HTML Launcher",
   "description": "Import and launch your HTML applications locally.",
   "start_url": "./",
   "scope": "./",

@@ -119,6 +119,11 @@ window.addEventListener('popstate', () => showHome());
     history.replaceState({ view: 'home' }, '', location.pathname + location.search);
     await render();
 
+    // Ask the browser to protect the launcher's IndexedDB data from routine storage eviction.
+    if (navigator.storage?.persist) {
+      try { await navigator.storage.persist(); } catch {}
+    }
+
     if ('serviceWorker' in navigator) {
       const swUrl = new URL('./service-worker.js', location.href);
       const scope = new URL('./', location.href).pathname;
