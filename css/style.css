@@ -8,19 +8,17 @@ button { font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; 
 .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; max-width:900px; margin:0 auto 34px; }
 .eyebrow { margin:0 0 7px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:1.7px; }
 h1 { margin:0; font-size:32px; letter-spacing:-1.3px; font-weight:750; }
-.primary-button { min-height:44px; padding:0 17px; border:0; border-radius:13px; background:var(--accent); color:var(--accent-fg); font-weight:650; }
-.primary-button span { font-size:20px; vertical-align:-1px; margin-right:4px; }
-.app-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(142px,1fr)); gap:13px; max-width:900px; margin:0 auto; }
+.app-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(142px,1fr)); gap:13px; max-width:900px; margin:0 auto; align-items:stretch; }
 .app-card { min-width:0; padding:15px; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
 .app-icon { display:block; width:58px; height:58px; object-fit:cover; border-radius:14px; margin-bottom:12px; background:var(--line); }
 .app-name { min-height:38px; margin:0 0 12px; overflow-wrap:anywhere; font-size:14px; line-height:1.35; font-weight:650; }
 .card-actions { display:flex; gap:8px; }
 .play-button { flex:1; min-height:38px; border:0; border-radius:11px; background:var(--accent); color:var(--accent-fg); font-weight:650; }
 .remove-button { width:38px; min-height:38px; border:1px solid var(--line); border-radius:11px; background:transparent; color:var(--fg); font-size:18px; }
-.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:48vh; max-width:360px; margin:0 auto; text-align:center; }
-.empty-icon { display:grid; place-items:center; width:66px; height:66px; margin-bottom:18px; border-radius:20px; background:var(--surface); color:var(--muted); font-size:34px; }
-.empty-state h2 { margin:0 0 8px; font-size:19px; }
-.empty-state p { margin:0 0 20px; color:var(--muted); font-size:14px; line-height:1.5; }
+.add-card { min-height:178px; padding:0; border:1px dashed var(--line); border-radius:18px; background:transparent; }
+.add-button { display:grid; place-items:center; width:100%; height:100%; min-height:178px; border:0; border-radius:18px; background:transparent; color:var(--muted); font-size:48px; font-weight:300; }
+.add-card:active { background:var(--surface); }
+.add-button:focus-visible { outline:2px solid var(--fg); outline-offset:-5px; }
 .status { min-height:20px; max-width:900px; margin:20px auto 0; color:var(--muted); font-size:13px; text-align:center; }
 .footer { margin:40px auto 0; color:var(--muted); font-size:11px; text-align:center; }
 .runner { position:fixed; inset:0; width:100%; height:100%; height:100dvh; z-index:10; background:#000; }
