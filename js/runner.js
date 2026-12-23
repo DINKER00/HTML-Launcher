@@ -50,6 +50,8 @@ function injectStorageBridge(html, appId, urlMap, entryBase, savedLocalStorage) 
   const SAVED_LOCAL = ${JSON.stringify(savedLocalStorage || {})};
   let sequence = 0;
   const pending = new Map();
+  addEventListener('error', event => parent.postMessage({ __htmlLauncherAppError: true, appId: APP_ID, message: event.message || 'Application script error.' }, '*'));
+  addEventListener('unhandledrejection', event => parent.postMessage({ __htmlLauncherAppError: true, appId: APP_ID, message: String(event.reason?.message || event.reason || 'Unhandled application promise rejection.') }, '*'));
   addEventListener('message', event => {
     const message = event.data;
     if (!message || message.__htmlLauncherReply !== true) return;
@@ -179,7 +181,15 @@ async function buildDocument(appId, entry) {
 
 window.addEventListener('message', async event => {
   const message = event.data;
-  if (event.source !== frame.contentWindow || !message || message.__htmlLauncherStorage !== true) return;
+  if (event.source !== frame.contentWindow || !message) return;
+  if (message.__htmlLauncherAppError === true) {
+    if (message.appId === currentId) {
+      const status = document.getElementById('status');
+      if (status) status.textContent = 'App error: ' + String(message.message || 'Unknown application error.').slice(0, 240);
+    }
+    return;
+  }
+  if (message.__htmlLauncherStorage !== true) return;
   const reply = { __htmlLauncherReply: true, id: message.id };
   try {
     if (!currentId || message.appId !== currentId) throw new Error('Storage request does not match the running application.');

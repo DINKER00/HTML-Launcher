@@ -82,3 +82,8 @@ While the PWA remains alive in the background, the running iframe stays open and
 ## Local development
 
 Serve this directory over HTTPS or localhost. Service workers do not work from ordinary `file://` URLs. GitHub Pages provides HTTPS automatically.
+
+
+### Imported app compatibility note
+
+The app frame allows the browser origin needed by Blob-backed ES modules and other browser-native module loading. Imported ZIPs should only contain applications you trust, because same-origin iframe access can expose launcher-page capabilities to the imported app. Runtime JavaScript errors are reported in the launcher status area where possible.
