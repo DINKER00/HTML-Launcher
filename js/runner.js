@@ -95,7 +95,7 @@ function injectStorageBridge(html, appId, appDocumentUrl, appRootUrl, savedLocal
       if (descriptor?.set && descriptor.get) Object.defineProperty(prototype, property, { ...descriptor, set(value) { return descriptor.set.call(this, mapRootPath(String(value))); } });
     } catch {}
   }
-  const rewriteStyle = value => String(value).replace(/url\(\s*(['\"]?)(\/(?!\/)[^)'\"\s]+)\1\s*\)/gi, (whole, quote, path) => `url(\"${APP_ROOT}${path.slice(1)}\")`);
+  const rewriteStyle = value => String(value).replace(/url\\(\\s*(['"]?)(\\/(?!\\/)[^)'"\\s]+)\\1\\s*\\)/gi, (whole, quote, path) => 'url("' + APP_ROOT + path.slice(1) + '")');
   const normalizeElement = element => {
     if (!(element instanceof Element)) return;
     for (const attr of ['src', 'href', 'poster', 'data']) {

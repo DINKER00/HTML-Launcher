@@ -31,7 +31,7 @@ The launcher uses relative URLs and works from a GitHub Pages project path such 
 
 ## Import applications
 
-Tap the single **+** tile and select a ZIP archive containing an HTML project. The archive must contain an `index.html` (or one unambiguous HTML entry point) and its related assets. The launcher extracts the archive and stores its files in IndexedDB. The plus tile stays at the end of the grid.
+Tap the single **+** tile and select a ZIP archive containing an HTML project. The archive must contain an `index.html` entry point and its related assets. The launcher first checks the ZIP root, then accepts one unambiguous nested `index.html` if no root entry exists. It validates that the HTML looks like an application or game before installing it. Multiple nested entry points, missing entry points, empty documents, and ordinary HTML pages without recognizable app UI are rejected with an explanation. The launcher never moves or rewrites project files. Missing titles use the ZIP filename, and missing icons use the launcher default. The plus tile stays at the end of the grid.
 
 ## How applications are opened
 
