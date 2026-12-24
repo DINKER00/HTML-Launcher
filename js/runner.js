@@ -1,52 +1,26 @@
-import { getApp, appFiles } from './database.js';
+import { getApp, appFiles, allAppData } from './database.js';
 
 const frame = document.getElementById('appFrame');
 let currentId = null;
-let activeUrls = [];
 
-function normalizePath(path, base = '') {
-  try {
-    const url = new URL(path, `https://html-launcher.invalid/${base}`);
-    if (url.origin !== 'https://html-launcher.invalid') return null;
-    const clean = decodeURIComponent(url.pathname.replace(/^\//, ''));
-    if (!clean || clean.split('/').includes('..')) return null;
-    return clean;
-  } catch { return null; }
+function encodeProjectPath(path) {
+  return String(path).split('/').map(segment => encodeURIComponent(segment)).join('/');
 }
 
-function resolveLocal(value, basePath, urlMap) {
-  const raw = String(value || '').trim();
-  if (!raw || raw.startsWith('#') || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) return value;
-  const path = normalizePath(raw, basePath);
-  return path && urlMap.has(path) ? urlMap.get(path) : value;
+function virtualAppUrls(appId, entry) {
+  const root = new URL(`__html_apps/${encodeURIComponent(appId)}/`, new URL('./', location.href));
+  const entryDirectory = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : '';
+  return {
+    root: root.href,
+    document: new URL(encodeProjectPath(entryDirectory), root).href
+  };
 }
 
-function rewriteCss(css, cssPath, urlMap) {
-  const base = cssPath.includes('/') ? cssPath.slice(0, cssPath.lastIndexOf('/') + 1) : '';
-  let output = css.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (whole, quote, value) => {
-    const next = resolveLocal(value, base, urlMap);
-    return `url("${next}")`;
-  });
-  output = output.replace(/(@import\s+)(['"])(.*?)\2/gi, (whole, prefix, quote, value) => `${prefix}${quote}${resolveLocal(value, base, urlMap)}${quote}`);
-  return output;
-}
-
-function rewriteJs(source, jsPath, urlMap) {
-  const base = jsPath.includes('/') ? jsPath.slice(0, jsPath.lastIndexOf('/') + 1) : '';
-  const replaceSpecifier = value => resolveLocal(value, base, urlMap);
-  // Rewrite ordinary ES module specifiers so imported modules also load from the extracted archive.
-  source = source.replace(/(\b(?:import|export)\s+(?:[^'";]*?\s+from\s*)?)(['"])(\.\.?\/[^'"]+)\2/g,
-    (whole, prefix, quote, value) => `${prefix}${quote}${replaceSpecifier(value)}${quote}`);
-  source = source.replace(/(\bimport\s*\(\s*)(['"])(\.\.?\/[^'"]+)\2(\s*\))/g,
-    (whole, prefix, quote, value, suffix) => `${prefix}${quote}${replaceSpecifier(value)}${quote}${suffix}`);
-  return source;
-}
-
-function injectStorageBridge(html, appId, urlMap, entryBase, savedLocalStorage) {
+function injectStorageBridge(html, appId, appDocumentUrl, appRootUrl, savedLocalStorage) {
   const bridge = `<script>
 (() => {
   const APP_ID = ${JSON.stringify(appId)};
-  const ASSETS = ${JSON.stringify(Object.fromEntries(urlMap))};
+  const APP_ROOT = ${JSON.stringify(appRootUrl)};
   const SAVED_LOCAL = ${JSON.stringify(savedLocalStorage || {})};
   let sequence = 0;
   const pending = new Map();
@@ -73,8 +47,6 @@ function injectStorageBridge(html, appId, urlMap, entryBase, savedLocalStorage) 
     clear: () => call('clear'),
     keys: () => call('keys')
   }) });
-  // Provide the familiar synchronous localStorage interface, backed by this app's
-  // own IndexedDB namespace in the launcher. Existing HTML apps can keep using it.
   const localValues = new Map(Object.entries(SAVED_LOCAL).map(([key, value]) => [key.slice(14), String(value)]));
   const persistLocal = (op, key, value) => parent.postMessage({
     __htmlLauncherStorage: true, appId: APP_ID, op: 'nativeLocalStorage', localOp: op, key, value
@@ -88,95 +60,133 @@ function injectStorageBridge(html, appId, urlMap, entryBase, savedLocalStorage) 
     clear() { localValues.clear(); persistLocal('clear'); }
   };
   try { Object.defineProperty(window, 'localStorage', { configurable: false, value: localStorageShim }); } catch {}
-  const originalFetch = window.fetch.bind(window);
+
+  // Relative URLs naturally resolve against the virtual app URL. Convert common
+  // origin-rooted paths (for example /images/player.png) into this app's namespace.
+  const mapRootPath = value => {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return value;
+    return APP_ROOT + value.slice(1);
+  };
+  const nativeFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     try {
-      const url = new URL(typeof input === 'string' ? input : input.url, document.baseURI);
-      if (url.origin === 'https://html-launcher.invalid') {
-        const key = decodeURIComponent(url.pathname.replace(/^\\//, ''));
-        if (ASSETS[key]) return originalFetch(ASSETS[key], init);
+      if (typeof input === 'string') {
+        const mapped = mapRootPath(input);
+        if (mapped !== input) input = mapped;
+      } else if (input instanceof URL && input.origin === location.origin) {
+        const mapped = mapRootPath(input.pathname + input.search + input.hash);
+        if (mapped !== input.pathname + input.search + input.hash) input = mapped;
+      } else if (input instanceof Request && new URL(input.url).origin === location.origin) {
+        const requestUrl = new URL(input.url);
+        const mapped = mapRootPath(requestUrl.pathname + requestUrl.search + requestUrl.hash);
+        if (mapped !== requestUrl.pathname + requestUrl.search + requestUrl.hash) input = new Request(mapped, input);
       }
     } catch {}
-    return originalFetch(input, init);
+    return nativeFetch(input, init);
   };
-  const originalOpen = XMLHttpRequest.prototype.open;
+  const nativeOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-    try {
-      const parsed = new URL(url, document.baseURI);
-      if (parsed.origin === 'https://html-launcher.invalid') {
-        const key = decodeURIComponent(parsed.pathname.replace(/^\\//, ''));
-        if (ASSETS[key]) url = ASSETS[key];
-      }
-    } catch {}
-    return originalOpen.call(this, method, url, ...rest);
+    try { if (typeof url === 'string') url = mapRootPath(url); } catch {}
+    return nativeOpen.call(this, method, url, ...rest);
   };
+  for (const [prototype, property] of [[HTMLImageElement.prototype, 'src'], [HTMLMediaElement.prototype, 'src'], [HTMLSourceElement.prototype, 'src'], [HTMLScriptElement.prototype, 'src'], [HTMLLinkElement.prototype, 'href']]) {
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
+      if (descriptor?.set && descriptor.get) Object.defineProperty(prototype, property, { ...descriptor, set(value) { return descriptor.set.call(this, mapRootPath(String(value))); } });
+    } catch {}
+  }
+  const rewriteStyle = value => String(value).replace(/url\(\s*(['\"]?)(\/(?!\/)[^)'\"\s]+)\1\s*\)/gi, (whole, quote, path) => `url(\"${APP_ROOT}${path.slice(1)}\")`);
+  const normalizeElement = element => {
+    if (!(element instanceof Element)) return;
+    for (const attr of ['src', 'href', 'poster', 'data']) {
+      if (element.hasAttribute(attr)) {
+        const oldValue = element.getAttribute(attr);
+        const nextValue = mapRootPath(oldValue);
+        if (nextValue !== oldValue) element.setAttribute(attr, nextValue);
+      }
+    }
+    if (element.hasAttribute('srcset')) {
+      const oldValue = element.getAttribute('srcset');
+      if (!/^\s*data:/i.test(oldValue)) {
+        const nextValue = oldValue.split(',').map(candidate => { const parts = candidate.trim().split(/\s+/); if (parts[0]) parts[0] = mapRootPath(parts[0]); return parts.join(' '); }).join(', ');
+        if (nextValue !== oldValue) element.setAttribute('srcset', nextValue);
+      }
+    }
+    if (element.hasAttribute('style')) {
+      const oldValue = element.getAttribute('style');
+      const nextValue = rewriteStyle(oldValue);
+      if (nextValue !== oldValue) element.setAttribute('style', nextValue);
+    }
+  };
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'attributes') normalizeElement(record.target);
+      for (const node of record.addedNodes || []) {
+        if (node instanceof Element) {
+          normalizeElement(node);
+          node.querySelectorAll?.('[src], [href], [poster], [data], [srcset], [style]').forEach(normalizeElement);
+        }
+      }
+    }
+  });
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'href', 'poster', 'data', 'srcset', 'style'] });
 })();
 </script>`;
-  const base = `<base href="https://html-launcher.invalid/${entryBase}">`;
-  if (/<head\b[^>]*>/i.test(html)) {
-    html = html.replace(/<head\b[^>]*>/i, match => match + base + bridge);
-  } else {
-    html = base + bridge + html;
-  }
-  return html;
+
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // A packaged <base> must not redirect requests outside the imported project.
+  doc.querySelectorAll('base').forEach(node => node.remove());
+  const base = doc.createElement('base');
+  base.href = appDocumentUrl;
+  doc.head.prepend(base);
+  const serialized = doc.documentElement.outerHTML.replace(/(<base\b[^>]*>)/i, match => match + bridge);
+  return '<!doctype html>\n' + serialized;
 }
 
 async function buildDocument(appId, entry) {
   const records = await appFiles(appId);
-  const { allAppData } = await import('./database.js');
   const savedData = await allAppData(appId);
   const savedLocalStorage = Object.fromEntries(Object.entries(savedData).filter(([key]) => key.startsWith('@localStorage:')));
   if (!records.length) throw new Error('This application has no stored files. Re-import its ZIP archive.');
-  const urlMap = new Map();
-  for (const record of records) {
-    const type = record.type || record.blob.type || 'application/octet-stream';
-    let blob = record.blob;
-    if (/\.css$/i.test(record.path)) blob = new Blob([rewriteCss(await blob.text(), record.path, urlMap)], { type: 'text/css' });
-    urlMap.set(record.path, URL.createObjectURL(blob));
-    activeUrls.push(urlMap.get(record.path));
+  if (!records.some(record => record.path === entry)) throw new Error(`The entry file “${entry}” is missing from stored application files.`);
+
+  const urls = virtualAppUrls(appId, entry);
+  const entryHtml = await records.find(record => record.path === entry).blob.text();
+  const doc = new DOMParser().parseFromString(entryHtml, 'text/html');
+  doc.querySelectorAll('base').forEach(node => node.remove());
+  const base = doc.createElement('base');
+  base.href = urls.document;
+  doc.head.prepend(base);
+
+  // Keep root-relative references inside the imported app instead of the host site.
+  const rootMap = value => {
+    const raw = String(value || '').trim();
+    return raw.startsWith('/') && !raw.startsWith('//') ? urls.root + raw.slice(1) : value;
+  };
+  for (const element of doc.querySelectorAll('[src], [href], [poster], [data]')) {
+    for (const attr of ['src', 'href', 'poster', 'data']) {
+      if (element.hasAttribute(attr)) element.setAttribute(attr, rootMap(element.getAttribute(attr)));
+    }
   }
-  // Rebuild CSS now that the complete asset map exists, including forward references.
-  for (const record of records.filter(item => /\.css$/i.test(item.path))) {
-    const revised = new Blob([rewriteCss(await record.blob.text(), record.path, urlMap)], { type: 'text/css' });
-    const oldUrl = urlMap.get(record.path);
-    const newUrl = URL.createObjectURL(revised);
-    urlMap.set(record.path, newUrl);
-    activeUrls.push(newUrl);
-    URL.revokeObjectURL(oldUrl);
+  for (const element of doc.querySelectorAll('[srcset]')) {
+    const value = element.getAttribute('srcset');
+    if (!/^\s*data:/i.test(value)) {
+      element.setAttribute('srcset', value.split(',').map(candidate => {
+        const parts = candidate.trim().split(/\s+/);
+        if (parts[0]) parts[0] = rootMap(parts[0]);
+        return parts.join(' ');
+      }).join(', '));
+    }
   }
-  // Rewrite local HTML asset attributes and inline CSS. JS module references are rewritten too.
-  for (const record of records.filter(item => /\.(?:js|mjs)$/i.test(item.path))) {
-    const rewritten = rewriteJs(await record.blob.text(), record.path, urlMap);
-    const oldUrl = urlMap.get(record.path);
-    const newUrl = URL.createObjectURL(new Blob([rewritten], { type: record.type || 'text/javascript' }));
-    urlMap.set(record.path, newUrl);
-    activeUrls.push(newUrl);
-    URL.revokeObjectURL(oldUrl);
+  for (const element of doc.querySelectorAll('[style]')) {
+    element.setAttribute('style', element.getAttribute('style').replace(/url\(\s*(['"]?)(\/[^)'"\s]+)\1\s*\)/gi, (whole, quote, path) => `url("${urls.root}${path.slice(1)}")`));
+  }
+  for (const style of doc.querySelectorAll('style')) {
+    style.textContent = style.textContent.replace(/url\(\s*(['"]?)(\/[^)'"\s]+)\1\s*\)/gi, (whole, quote, path) => `url("${urls.root}${path.slice(1)}")`);
   }
 
-  const entryRecord = records.find(item => item.path === entry);
-  if (!entryRecord) throw new Error(`The entry file “${entry}” is missing from stored application files.`);
-  let html = await entryRecord.blob.text();
-  const entryBase = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  for (const element of doc.querySelectorAll('[src], [href], [poster], [data], [srcset]')) {
-    for (const attr of ['src', 'href', 'poster', 'data']) {
-      if (element.hasAttribute(attr)) element.setAttribute(attr, resolveLocal(element.getAttribute(attr), entryBase, urlMap));
-    }
-    if (element.hasAttribute('srcset')) {
-      const rewritten = element.getAttribute('srcset').split(',').map(part => {
-        const pieces = part.trim().split(/\s+/);
-        pieces[0] = resolveLocal(pieces[0], entryBase, urlMap);
-        return pieces.join(' ');
-      }).join(', ');
-      element.setAttribute('srcset', rewritten);
-    }
-  }
-  for (const element of doc.querySelectorAll('[style]')) element.setAttribute('style', rewriteCss(element.getAttribute('style'), entryBase, urlMap));
-  for (const style of doc.querySelectorAll('style')) style.textContent = rewriteCss(style.textContent, entryBase, urlMap);
-  // Preserve the app's own viewport settings; the launcher document remains non-zoomable.
-  html = '<!doctype html>\n' + doc.documentElement.outerHTML;
-  return injectStorageBridge(html, appId, urlMap, entryBase, savedLocalStorage);
+  const html = '<!doctype html>\n' + doc.documentElement.outerHTML;
+  return injectStorageBridge(html, appId, urls.document, urls.root, savedLocalStorage);
 }
 
 window.addEventListener('message', async event => {
@@ -235,6 +245,7 @@ export async function launchApp(id) {
   const app = await getApp(id);
   if (!app) throw new Error('This application is no longer installed.');
   if (!app.entry) throw new Error('This application has no saved HTML entry point. Re-import its ZIP file.');
+  if (!navigator.serviceWorker?.controller) throw new Error('The launcher file server is not ready yet. Reload HTML Launcher once, then try again.');
   stopApp();
   currentId = id;
   try {
@@ -248,8 +259,6 @@ export async function launchApp(id) {
 export function stopApp() {
   currentId = null;
   frame.srcdoc = '<!doctype html><title></title>';
-  for (const url of activeUrls) URL.revokeObjectURL(url);
-  activeUrls = [];
 }
 
 export function runningApp() { return currentId; }

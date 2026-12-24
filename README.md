@@ -35,11 +35,11 @@ Tap the single **+** tile and select a ZIP archive containing an HTML project. T
 
 ## How applications are opened
 
-The launcher does not create fake website routes for imported apps and does not ask GitHub Pages to serve files that only exist in local storage. Instead, it reads the imported files from IndexedDB, creates temporary browser Blob URLs for the files, and renders the app's HTML in a full-viewport iframe using the browser's normal HTML/CSS/JavaScript engine. The iframe occupies the launcher screen; no browser Fullscreen API call is made and no fullscreen permission prompt is needed.
+Imported project files stay in IndexedDB. When an app launches, the runner gives the iframe a virtual URL under the launcher's service-worker scope (for example, `__html_apps/<app-id>/`). The service worker looks up each requested project file in IndexedDB and returns it with its correct content type. The browser can therefore resolve ordinary relative paths itself instead of relying on temporary Blob URLs or a short list of rewritten JavaScript references.
 
-This avoids the previous `/__html_apps/` service-worker route that could return GitHub Pages 404 pages. The service worker now caches only the launcher shell for offline startup. Imported app files and saves remain in IndexedDB.
+This supports normal HTML resource loading, including images, CSS background images, fonts, scripts, ES modules, relative `fetch()`/`XMLHttpRequest` calls, audio, video, and common dynamically assigned image or texture URLs. Root-relative project paths are also mapped into the app's own virtual directory. CSS files that use root-relative asset paths are adjusted by the service worker.
 
-The runner rewrites common local HTML resource references, CSS `url()`/`@import` references, and ordinary JavaScript module specifiers to the corresponding local Blob URLs. Relative `fetch()` and `XMLHttpRequest` requests from the app document are also mapped to imported files. Apps using unusual loaders, service workers of their own, complex dynamic module resolution, or browser APIs restricted in sandboxed iframes may need adaptation; this is not a complete emulation of a separately hosted website.
+The launcher still runs imported apps in a sandboxed iframe. Apps that require their own service worker, unusual server rewrite rules, native browser APIs unavailable to sandboxed frames, or remote resources may need adaptation. This is not a complete emulation of a separately hosted website, but it uses the browser's normal resource-loading pipeline for bundled files.
 
 ## Persistent data
 
@@ -86,7 +86,7 @@ Serve this directory over HTTPS or localhost. Service workers do not work from o
 
 ### Imported app compatibility note
 
-The app frame allows the browser origin needed by Blob-backed ES modules and other browser-native module loading. Imported ZIPs should only contain applications you trust, because same-origin iframe access can expose launcher-page capabilities to the imported app. Runtime JavaScript errors are reported in the launcher status area where possible.
+The app frame uses the launcher's same-origin virtual file route so browser-native resource loading and ES modules can resolve imported project files. Imported ZIPs should only contain applications you trust, because same-origin iframe access can expose launcher-page capabilities to the imported app. Runtime JavaScript errors are reported in the launcher status area where possible.
 
 ## Built-in itch.io shortcut
 
