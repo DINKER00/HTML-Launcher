@@ -38,24 +38,6 @@
     <p id="status" class="status" role="status" aria-live="polite"></p>
   </main>
 
-  <section id="itchWindow" class="itch-window" hidden aria-label="itch.io store">
-    <header class="itch-toolbar">
-      <div class="itch-brand">
-        <img src="./assets/icons/itch-mark.svg" alt="" class="itch-mark">
-        <span>itch.io</span>
-      </div>
-      <div class="itch-toolbar-actions">
-        <button id="itchImport" class="itch-import" type="button">Import downloaded ZIP</button>
-        <a class="itch-external" href="https://itch.io" target="_blank" rel="noopener noreferrer">Open in browser</a>
-        <button id="closeItch" class="itch-close" type="button" aria-label="Close itch.io">×</button>
-      </div>
-    </header>
-    <div class="itch-frame-wrap">
-      <iframe id="itchFrame" title="itch.io" src="https://itch.io" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    </div>
-    <p class="itch-hint">If itch.io does not load here, use “Open in browser.” Download a game ZIP, return here, then choose “Import downloaded ZIP.”</p>
-  </section>
-
   <section id="runner" class="runner" hidden aria-label="Running application">
     <iframe id="appFrame" title="Imported application" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-downloads allow-presentation" allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write" allowfullscreen></iframe>
   </section>

@@ -88,8 +88,8 @@ Serve this directory over HTTPS or localhost. Service workers do not work from o
 
 The app frame allows the browser origin needed by Blob-backed ES modules and other browser-native module loading. Imported ZIPs should only contain applications you trust, because same-origin iframe access can expose launcher-page capabilities to the imported app. Runtime JavaScript errors are reported in the launcher status area where possible.
 
-## Built-in itch.io store
+## Built-in itch.io shortcut
 
-The home screen includes a permanent, non-removable itch.io tile. It opens an in-launcher store window with an embedded itch.io page, a close control, an external-browser fallback, and an **Import downloaded ZIP** shortcut.
+The home screen includes a permanent, non-removable itch.io tile. Selecting it opens `https://itch.io/` in a new browser tab/window, outside the launcher's page. The exact presentation depends on the browser and whether the PWA is installed.
 
-Some websites restrict being displayed inside another site's iframe. If itch.io blocks the embedded view in a browser or device, use **Open in browser**, download the game's ZIP, return to HTML Launcher, and choose **Import downloaded ZIP**. The PWA cannot intercept itch.io's downloads or silently read files from the browser's download manager; the user must select the downloaded archive through the browser's file picker.
+To install a downloadable HTML game, download its ZIP from itch.io, return to HTML Launcher, use the **+** tile, and select the downloaded ZIP. The PWA cannot intercept another website's download or silently access the browser's download manager; the user must select the archive through the browser's file picker.

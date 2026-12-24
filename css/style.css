@@ -71,14 +71,6 @@ h1 { margin:0;font-size:clamp(27px,6vw,34px);letter-spacing:-1.35px;font-weight:
 @media (max-width:380px) { .home-screen { padding-left:16px;padding-right:16px; }.app-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:11px; }.app-card { padding:13px; }.empty-state { min-height:290px;padding:27px 18px; } }
 @media (prefers-reduced-motion:reduce) { *,*:before,*:after { transition:none !important; } }
 
-/* Permanent itch.io store tile */
-.store-card { padding:0;overflow:hidden; }
-.store-launch { display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;width:100%;min-height:184px;padding:16px;border:0;border-radius:20px;background:transparent;color:var(--fg);text-align:left; }
-.store-icon { width:76px;height:76px;margin:0;object-fit:contain;border-radius:19px;padding:13px;background:#fff;box-shadow:0 7px 20px rgba(0,0,0,.13); }
-.store-name { min-height:0;margin:0;font-size:14px;font-weight:720; }
-.store-launch:active { transform:scale(.985); }
-.store-launch:focus-visible { outline:2px solid var(--fg);outline-offset:-5px; }
-
 /* In-PWA store window */
 .itch-window { position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;width:100%;height:100%;height:100dvh;background:var(--bg);color:var(--fg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom); }
 .itch-window[hidden] { display:none; }

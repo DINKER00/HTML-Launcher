@@ -10,9 +10,6 @@ const zipInput = document.getElementById('zipInput');
 const emptyState = document.getElementById('emptyState');
 const libraryBar = document.getElementById('libraryBar');
 const appCount = document.getElementById('appCount');
-const itchWindow = document.getElementById('itchWindow');
-const closeItch = document.getElementById('closeItch');
-const itchImport = document.getElementById('itchImport');
 
 function message(text) { status.textContent = text; }
 
@@ -30,13 +27,12 @@ function showRunner() {
 }
 
 function openItch() {
-  itchWindow.hidden = false;
-  history.pushState({ view: 'itch' }, '', location.pathname + location.search + '#itch');
-}
-
-function closeItchWindow() {
-  itchWindow.hidden = true;
-  history.replaceState({ view: 'home' }, '', location.pathname + location.search);
+  // Open directly from the user's click so mobile browsers treat this as a permitted new tab.
+  const link = document.createElement('a');
+  link.href = 'https://itch.io/';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.click();
 }
 
 function createItchTile() {
@@ -139,9 +135,6 @@ async function render() {
   grid.append(createAddTile());
 }
 
-closeItch.addEventListener('click', closeItchWindow);
-itchImport.addEventListener('click', () => zipInput.click());
-
 zipInput.addEventListener('change', async () => {
   const file = zipInput.files?.[0];
   if (!file) return;
@@ -149,7 +142,6 @@ zipInput.addEventListener('change', async () => {
     message('Importing application…');
     const app = await importZip(file, (done, total) => message(`Extracting files ${done}/${total}…`));
     await render();
-    closeItchWindow();
     message(`${app.name} installed successfully.`);
   } catch (error) {
     message(error.message || 'Import failed.');
@@ -159,7 +151,6 @@ zipInput.addEventListener('change', async () => {
 });
 
 window.addEventListener('popstate', () => {
-  if (!itchWindow.hidden) itchWindow.hidden = true;
   showHome();
 });
 
