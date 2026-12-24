@@ -67,34 +67,12 @@ function injectStorageBridge(html, appId, appDocumentUrl, appRootUrl, savedLocal
     if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return value;
     return APP_ROOT + value.slice(1);
   };
-  const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => {
-    try {
-      if (typeof input === 'string') {
-        const mapped = mapRootPath(input);
-        if (mapped !== input) input = mapped;
-      } else if (input instanceof URL && input.origin === location.origin) {
-        const mapped = mapRootPath(input.pathname + input.search + input.hash);
-        if (mapped !== input.pathname + input.search + input.hash) input = mapped;
-      } else if (input instanceof Request && new URL(input.url).origin === location.origin) {
-        const requestUrl = new URL(input.url);
-        const mapped = mapRootPath(requestUrl.pathname + requestUrl.search + requestUrl.hash);
-        if (mapped !== requestUrl.pathname + requestUrl.search + requestUrl.hash) input = new Request(mapped, input);
-      }
-    } catch {}
-    return nativeFetch(input, init);
-  };
-  const nativeOpen = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-    try { if (typeof url === 'string') url = mapRootPath(url); } catch {}
-    return nativeOpen.call(this, method, url, ...rest);
-  };
-  for (const [prototype, property] of [[HTMLImageElement.prototype, 'src'], [HTMLMediaElement.prototype, 'src'], [HTMLSourceElement.prototype, 'src'], [HTMLScriptElement.prototype, 'src'], [HTMLLinkElement.prototype, 'href']]) {
-    try {
-      const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
-      if (descriptor?.set && descriptor.get) Object.defineProperty(prototype, property, { ...descriptor, set(value) { return descriptor.set.call(this, mapRootPath(String(value))); } });
-    } catch {}
-  }
+  // Do not monkey-patch fetch(), XMLHttpRequest, or native URL setters here.
+  // Third-party libraries (notably YouTube's IFrame Player API) execute in this
+  // document's JavaScript realm. Rewriting their root-relative network requests
+  // can silently redirect player/API traffic into the imported app's file space.
+  // Static app references are already normalized by buildDocument(); the observer
+  // below only handles dynamically-added DOM asset attributes.
   const rewriteStyle = value => String(value).replace(/url\\(\\s*(['"]?)(\\/(?!\\/)[^)'"\\s]+)\\1\\s*\\)/gi, (whole, quote, path) => 'url("' + APP_ROOT + path.slice(1) + '")');
   const normalizeElement = element => {
     if (!(element instanceof Element)) return;
