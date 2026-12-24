@@ -10,6 +10,8 @@ const zipInput = document.getElementById('zipInput');
 const emptyState = document.getElementById('emptyState');
 const libraryBar = document.getElementById('libraryBar');
 const appCount = document.getElementById('appCount');
+const addAppButton = document.getElementById('addAppButton');
+addAppButton.addEventListener('click', () => zipInput.click());
 
 function message(text) { status.textContent = text; }
 
@@ -26,58 +28,10 @@ function showRunner() {
   history.pushState({ view: 'runner' }, '', location.pathname + location.search + '#running');
 }
 
-function openItch() {
-  // A direct user-initiated navigation opens itch.io in a separate browser page.
-  const link = document.createElement('a');
-  link.href = 'https://itch.io/';
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.referrerPolicy = 'no-referrer';
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
-
-function createItchTile() {
-  const tile = document.createElement('article');
-  tile.className = 'app-card store-card';
-  const button = document.createElement('a');
-  button.className = 'store-launch';
-  button.href = 'https://itch.io/';
-  button.target = '_blank';
-  button.rel = 'noopener noreferrer';
-  button.referrerPolicy = 'no-referrer';
-  button.setAttribute('aria-label', 'Open itch.io in a new browser page');
-  button.title = 'Open itch.io';
-  const img = document.createElement('img');
-  img.className = 'app-icon store-icon';
-  img.src = './assets/icons/itch-mark.svg';
-  img.alt = 'itch.io';
-  const name = document.createElement('span');
-  name.className = 'app-name store-name';
-  name.textContent = 'itch.io';
-  button.append(img, name);
-  tile.append(button);
-  return tile;
-}
-
-function createAddTile() {
-  const tile = document.createElement('article');
-  tile.className = 'add-card';
-  const button = document.createElement('button');
-  button.className = 'add-button';
-  button.type = 'button';
-  button.textContent = '+';
-  button.setAttribute('aria-label', 'Import an application');
-  button.title = 'Import an application';
-  button.addEventListener('click', () => zipInput.click());
-  tile.append(button);
-  return tile;
-}
-
 async function render() {
-  // Keep the two built-in launcher tiles visible even if app storage is slow or unavailable.
-  grid.replaceChildren(createItchTile(), createAddTile());
+  // Built-in itch.io and Add App tiles are static HTML. They remain visible
+  // regardless of IndexedDB availability, import errors, or render timing.
+  grid.querySelectorAll('.installed-app-card').forEach(card => card.remove());
 
   let apps;
   try {
@@ -90,14 +44,14 @@ async function render() {
     return;
   }
 
-  grid.replaceChildren(createItchTile());
   emptyState.hidden = apps.length !== 0;
   libraryBar.hidden = apps.length === 0;
   appCount.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
+  const addTile = grid.querySelector('.add-card');
 
   for (const app of apps) {
     const card = document.createElement('article');
-    card.className = 'app-card';
+    card.className = 'app-card installed-app-card';
 
     const img = document.createElement('img');
     img.className = 'app-icon';
@@ -143,11 +97,8 @@ async function render() {
 
     actions.append(play, remove);
     card.append(img, name, actions);
-    grid.append(card);
+    grid.insertBefore(card, addTile);
   }
-
-  // The import tile stays last; itch.io stays first and is never removable.
-  grid.append(createAddTile());
 }
 
 zipInput.addEventListener('change', async () => {

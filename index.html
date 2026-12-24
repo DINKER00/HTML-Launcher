@@ -34,7 +34,17 @@
       <p class="empty-copy">Import an HTML app or game to add it to your home screen. Your library stays on this device.</p>
     </section>
     <div id="libraryBar" class="library-bar" hidden><h2>Installed apps</h2><span id="appCount" class="app-count"></span></div>
-    <section id="appGrid" class="app-grid" aria-label="Installed applications"></section>
+    <section id="appGrid" class="app-grid" aria-label="Installed applications">
+      <article class="app-card store-card">
+        <a class="store-launch" href="https://itch.io/" target="_blank" rel="noopener noreferrer" aria-label="Open itch.io in a new browser page">
+          <img class="store-icon" src="./assets/icons/itch-mark.svg" alt="itch.io">
+          <span class="store-name">itch.io</span>
+        </a>
+      </article>
+      <article class="add-card">
+        <button id="addAppButton" class="add-button" type="button" aria-label="Import an application" title="Import an application">+</button>
+      </article>
+    </section>
     <p id="status" class="status" role="status" aria-live="polite"></p>
   </main>
 
