@@ -34,7 +34,31 @@ function validateApplication(html, doc, entry){
     throw new Error(`The file "${entry}" uses an unsupported frameset layout. This ZIP is not compatible.`);
   }
 }
-function iconPath(html, entry){try{const doc=new DOMParser().parseFromString(html,'text/html');const candidates=[...doc.querySelectorAll('link[rel~="icon"],link[rel~="shortcut"]')];const link=candidates.find(x=>x.getAttribute('href'))||doc.querySelector('link[rel~="apple-touch-icon"][href]');if(!link)return null;const href=link.getAttribute('href');if(/^(https?:|data:)/i.test(href))return href;const resolved=new URL(href,new URL('https://launcher.invalid/'+entry));return decodeURIComponent(resolved.pathname.slice(1));}catch{return null;}}
+function iconPath(html, entry){
+  try {
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    const links=[...doc.querySelectorAll('link[href]')].filter(link=>{
+      const rel=(link.getAttribute('rel')||'').toLowerCase().split(/\s+/);
+      return rel.includes('icon') || rel.includes('shortcut') || rel.includes('apple-touch-icon') || rel.includes('apple-touch-icon-precomposed');
+    });
+    if(!links.length)return null;
+    // Prefer a conventional favicon, then larger/touch icons as fallbacks.
+    links.sort((a,b)=>{
+      const score=x=>{const rel=(x.getAttribute('rel')||'').toLowerCase();let n=0;if(rel.includes('icon'))n+=30;if(rel.includes('shortcut'))n+=20;if(rel.includes('apple-touch-icon'))n+=10;const sizes=x.getAttribute('sizes')||'';const m=sizes.match(/(\d+)x(\d+)/i);if(m)n+=Math.min(10,Number(m[1])/128);return n;};
+      return score(b)-score(a);
+    });
+    const href=links[0].getAttribute('href')?.trim();
+    if(!href)return null;
+    if(/^(https?:|data:|blob:)/i.test(href))return href;
+    const entryDir=entry.includes('/')?entry.slice(0,entry.lastIndexOf('/')+1):'';
+    // Root-relative icon URLs in packaged apps refer to the app root, not the launcher's origin.
+    const relative=href.startsWith('/')?href.slice(1):entryDir+href;
+    const resolved=new URL(relative,'https://launcher.invalid/');
+    const path=decodeURIComponent(resolved.pathname.slice(1));
+    if(!path || path.split('/').includes('..'))return null;
+    return path;
+  } catch { return null; }
+}
 export async function importZip(file,onProgress=()=>{}){
   if(file.size>100*1024*1024)throw new Error('The ZIP archive exceeds the 100 MB upload limit.');
   const files=await readZip(file,onProgress);if(!files.length)throw new Error('The ZIP archive is empty.');

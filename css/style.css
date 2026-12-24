@@ -29,6 +29,7 @@ button { font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent; }
 .home-screen { width:100%;height:100%;height:100dvh;overflow-y:auto;padding:calc(28px + env(safe-area-inset-top)) 22px calc(26px + env(safe-area-inset-bottom)); }
 .topbar { display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1000px;margin:0 auto 34px; }
 .brand-block { display:flex;align-items:center;gap:15px; }
+.brand-icon { flex:0 0 48px;width:48px;height:48px;object-fit:contain;border-radius:14px;display:block; }
 .brand-mark { flex:0 0 48px;width:48px;height:48px;border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:repeat(2,8px);grid-template-rows:repeat(2,8px);align-content:center;justify-content:center;gap:4px; }
 .brand-mark span { display:block;border-radius:3px;background:var(--fg);opacity:.88; }
 .brand-mark span:nth-child(2) { opacity:.55; }.brand-mark span:nth-child(3) { opacity:.35; }
