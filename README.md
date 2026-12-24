@@ -88,6 +88,12 @@ Serve this directory over HTTPS or localhost. Service workers do not work from o
 
 The app frame uses the launcher's same-origin virtual file route so browser-native resource loading and ES modules can resolve imported project files. Imported ZIPs should only contain applications you trust, because same-origin iframe access can expose launcher-page capabilities to the imported app. Runtime JavaScript errors are reported in the launcher status area where possible.
 
+## Launcher icons
+
+- `assets/icons/launcher-icon.webp` is used for the browser favicon, installed-app fallback icon, and web app manifest icon.
+- `assets/icons/launcher-icon-master.webp` is used for the iPhone Home Screen `apple-touch-icon`.
+- Both supplied images are kept at their original 1080 × 1080 resolution.
+
 ## Built-in itch.io shortcut
 
 The home screen includes a permanent, non-removable itch.io tile. Selecting it opens `https://itch.io/` in a new browser tab/window, outside the launcher's page. The exact presentation depends on the browser and whether the PWA is installed.

@@ -58,7 +58,7 @@ async function render() {
     img.alt = '';
     if (app.iconData) img.src = URL.createObjectURL(app.iconData);
     else if (app.remoteIcon) img.src = app.remoteIcon;
-    else img.src = './assets/icons/icon-192.png';
+    else img.src = './assets/icons/launcher-icon.webp';
 
     const name = document.createElement('p');
     name.className = 'app-name';
