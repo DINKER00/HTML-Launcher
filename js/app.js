@@ -27,22 +27,28 @@ function showRunner() {
 }
 
 function openItch() {
-  // Open directly from the user's click so mobile browsers treat this as a permitted new tab.
+  // A direct user-initiated navigation opens itch.io in a separate browser page.
   const link = document.createElement('a');
   link.href = 'https://itch.io/';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
+  link.referrerPolicy = 'no-referrer';
+  document.body.append(link);
   link.click();
+  link.remove();
 }
 
 function createItchTile() {
   const tile = document.createElement('article');
   tile.className = 'app-card store-card';
-  const button = document.createElement('button');
+  const button = document.createElement('a');
   button.className = 'store-launch';
-  button.type = 'button';
-  button.setAttribute('aria-label', 'Open itch.io store');
-  button.title = 'itch.io';
+  button.href = 'https://itch.io/';
+  button.target = '_blank';
+  button.rel = 'noopener noreferrer';
+  button.referrerPolicy = 'no-referrer';
+  button.setAttribute('aria-label', 'Open itch.io in a new browser page');
+  button.title = 'Open itch.io';
   const img = document.createElement('img');
   img.className = 'app-icon store-icon';
   img.src = './assets/icons/itch-mark.svg';
@@ -51,7 +57,6 @@ function createItchTile() {
   name.className = 'app-name store-name';
   name.textContent = 'itch.io';
   button.append(img, name);
-  button.addEventListener('click', openItch);
   tile.append(button);
   return tile;
 }
@@ -71,14 +76,24 @@ function createAddTile() {
 }
 
 async function render() {
-  const apps = await allApps();
-  grid.replaceChildren();
+  // Keep the two built-in launcher tiles visible even if app storage is slow or unavailable.
+  grid.replaceChildren(createItchTile(), createAddTile());
+
+  let apps;
+  try {
+    apps = await allApps();
+  } catch (error) {
+    emptyState.hidden = false;
+    libraryBar.hidden = true;
+    appCount.textContent = '';
+    message('Your built-in store and import button are available, but the app library could not be read: ' + (error.message || 'storage error'));
+    return;
+  }
+
+  grid.replaceChildren(createItchTile());
   emptyState.hidden = apps.length !== 0;
   libraryBar.hidden = apps.length === 0;
   appCount.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
-
-  // The built-in itch.io store is a permanent launcher tile and cannot be removed.
-  grid.append(createItchTile());
 
   for (const app of apps) {
     const card = document.createElement('article');
@@ -131,7 +146,7 @@ async function render() {
     grid.append(card);
   }
 
-  // The plus tile is always last: first in an empty library, then after each installed app.
+  // The import tile stays last; itch.io stays first and is never removable.
   grid.append(createAddTile());
 }
 

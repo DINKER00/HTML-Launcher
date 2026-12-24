@@ -1,7 +1,7 @@
 // Cache the launcher shell and serve imported project files from IndexedDB.
 // The virtual app route lets the browser resolve assets using its normal URL rules,
 // including dynamic image, CSS, module, audio, video, and WebGL texture requests.
-const CACHE = 'html-launcher-shell-v8';
+const CACHE = 'html-launcher-shell-v9';
 const SHELL = [
   './', './index.html', './css/style.css', './js/app.js', './js/database.js',
   './js/importer.js', './js/runner.js', './js/zip.js', './manifest.json',
