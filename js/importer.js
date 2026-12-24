@@ -60,7 +60,6 @@ function iconPath(html, entry){
   } catch { return null; }
 }
 export async function importZip(file,onProgress=()=>{}){
-  if(file.size>100*1024*1024)throw new Error('The ZIP archive exceeds the 100 MB upload limit.');
   const files=await readZip(file,onProgress);if(!files.length)throw new Error('The ZIP archive is empty.');
   const normalized=files.map(f=>({...f,path:safePath(f.path)}));if(normalized.some(f=>!f.path))throw new Error('The ZIP contains an unsafe file path.');
   const entry=findRoot(normalized);const entryFile=normalized.find(f=>f.path===entry);const html=textDecoder.decode(await entryFile.blob.arrayBuffer());

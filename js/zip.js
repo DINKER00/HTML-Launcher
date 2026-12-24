@@ -25,7 +25,6 @@ export async function readZip(file, onProgress=()=>{}) {
     if(!path.endsWith('/')) { total+=size; entries.push({path,method,compressed,size,localOffset}); }
     p+=46+nameLen+extraLen+commentLen;
   }
-  if(total>150*1024*1024) throw new Error('The extracted project exceeds the 150 MB limit.');
   const output=[];
   for(let i=0;i<entries.length;i++){
     const e=entries[i], lp=e.localOffset;
